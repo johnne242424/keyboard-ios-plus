@@ -962,11 +962,13 @@ public class KeyboardRenderingTest {
         instrumentation.waitForIdleSync();
       }
       // Where the keys stay, the second thumb counts as ever.
+      int secondUp = MotionEvent.ACTION_POINTER_UP | 1 << MotionEvent.ACTION_POINTER_INDEX_SHIFT;
       onMain(() -> {
         board.page = () -> {};
         float[] emoji = board.at(EMOJI[0], EMOJI[1]), delete = board.at(DELETE[0], DELETE[1]);
         board.send(MotionEvent.ACTION_DOWN, emoji);
         board.send(second, emoji, delete);
+        board.send(secondUp, emoji, delete);
         assertEquals("emoji, backspace, delete", board.out());
         board.send(MotionEvent.ACTION_CANCEL, emoji);
       });

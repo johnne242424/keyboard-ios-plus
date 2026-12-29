@@ -108,7 +108,7 @@ No time for marks? Turn on **Settings → Keyboard → Add marks** and `hom nay 
 
 **Also in there**
 
-- Slide from Backspace to highlight words horizontally and lines vertically, then release to delete the highlighted block (slide back to cancel; holding Backspace still repeats as usual)
+- Slide from Backspace to highlight character by character horizontally and line by line vertically, then release to delete the highlighted block (slide back to cancel; holding Backspace still repeats as usual)
 - Dictation that keeps listening through pauses and writes the punctuation you say: "phẩy", "chấm hỏi", "new line". Only a question mark may come by itself. With your own Gemini API key it is live, and "Jimmy, not Gemini" corrects what you said before
 - Learns where your taps land and the words only you use, on the phone only
 - Next-word predictions after every space, from the two words before

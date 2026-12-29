@@ -1,4 +1,4 @@
-# Builds an installable phone APK (-Ptrial=plus) and publishes it to GitHub Releases.
+# Builds a clean signed release APK (no debug suffix) and publishes it to GitHub Releases.
 name: Release APK
 
 on:
@@ -8,9 +8,9 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: 'Release tag name (e.g. v1.8.1-plus)'
+        description: 'Release tag name (e.g. v1.8.2-plus)'
         required: true
-        default: 'v1.8.1-plus'
+        default: 'v1.8.2-plus'
 
 permissions:
   contents: write
@@ -31,11 +31,28 @@ jobs:
         run: |
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" \
             'platforms;android-36' 'build-tools;36.0.0' 'ndk;27.2.12479018' > /dev/null
-      - name: Build installable APK
+      - name: Build release APK
         working-directory: android
-        run: ./gradlew --no-daemon :app:assembleDebug -Ptrial=plus
+        run: ./gradlew --no-daemon :app:assembleRelease
+      - name: Sign release APK
+        run: |
+          keytool -genkeypair -v \
+            -keystore release.jks \
+            -storepass keyboardios \
+            -keypass keyboardios \
+            -alias keyboardios \
+            -keyalg RSA -keysize 2048 -validity 10000 \
+            -dname "CN=Keyboard iOS, O=johnne242424"
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" sign \
+            --ks release.jks \
+            --ks-pass pass:keyboardios \
+            --key-pass pass:keyboardios \
+            --ks-key-alias keyboardios \
+            --out app-release-signed.apk \
+            android/app/build/outputs/apk/release/app-release-unsigned.apk
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify app-release-signed.apk
       - name: Verify APK compatibility
-        run: python3 tools/verify_apk_compatibility.py android/app/build/outputs/apk/debug/app-debug.apk
+        run: python3 tools/verify_apk_compatibility.py app-release-signed.apk
       - name: Publish GitHub Release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -47,16 +64,20 @@ jobs:
           fi
           VERSION="${TAG#v}"
           APK="Keyboard-iOS-${VERSION}.apk"
-          cp android/app/build/outputs/apk/debug/app-debug.apk "$APK"
+          cp app-release-signed.apk "$APK"
           cat > release-notes.md <<'NOTES'
           ## Tiếng Việt
-          - **Kéo từ phím Xóa (Backspace) để bôi đen và xóa cả mảng chữ:** kéo sang trái để chọn theo từng từ, kéo lên/xuống trong ô nhiều dòng để chọn theo từng dòng, thả tay để xóa cả mảng, kéo ngược về phím Xóa để hủy chọn mà không xóa gì.
-          - Bản build `-Ptrial=plus` chạy nhanh như bản release, cài trực tiếp trên Android 13+ (ARM64 & ARM32) và cài song song với bản gốc.
+          - **Kéo từ phím Xóa (Backspace) để bôi đen chính xác từng chữ cái và xóa cả mảng:**
+            - Kéo sang trái/phải từ phím Xóa để thanh chọn trượt mượt theo **từng ký tự** (giống cảm giác trackpad phím Space), dễ căn chỉnh chính xác điểm dừng (hỗ trợ tiếng Việt có dấu, dấu câu, emoji).
+            - Kéo lên/xuống trong ô nhiều dòng để mở rộng/thu hẹp vùng bôi đen theo **từng dòng**.
+            - Thả tay để xóa toàn bộ mảng đang bôi đen; kéo ngược về phím Xóa để hủy chọn mà không xóa gì.
+            - Chạm nhẹ và nhấn giữ đứng yên trên phím Xóa vẫn hoạt động như bình thường.
+          - Đã xóa chữ `(debug)` khỏi tên ứng dụng và build bản **Release** sạch (Android 13+, ARM64 & ARM32). Nếu máy đang cài bản cũ, hãy gỡ bản cũ trước khi cài bản này.
           - **Credit:** Dựa trên [Keyboard iOS](https://github.com/ducanhdz208/keyboard-ios) của Jimmy Truong ([@ducanhdz208](https://github.com/ducanhdz208)) theo giấy phép GPL-3.0.
 
           ## English
-          - **Slide from Backspace to highlight and delete blocks of text:** drag left word-by-word, drag up/down line-by-line in multiline fields, release to delete the highlighted block, or slide back to Backspace to cancel without deleting.
-          - Built with `-Ptrial=plus` (release speed, side-by-side install on Android 13+, ARM64 & ARM32).
+          - **Slide from Backspace to highlight character by character and delete the highlighted block:** drag left/right to glide the selection edge across individual characters for precise alignment, drag up/down in multiline fields line by line, release to delete the entire block, or slide back to Backspace to cancel without deleting.
+          - Clean signed **Release** build named `Keyboard iOS` (no `(debug)` label; Android 13+, ARM64 & ARM32).
           - **Credit:** Based on [Keyboard iOS](https://github.com/ducanhdz208/keyboard-ios) by Jimmy Truong ([@ducanhdz208](https://github.com/ducanhdz208)) under GPL-3.0.
           NOTES
           if gh release view "$TAG" >/dev/null 2>&1; then

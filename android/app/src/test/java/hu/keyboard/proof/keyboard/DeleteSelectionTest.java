@@ -8,49 +8,45 @@ import java.util.ArrayList;
 import java.util.List;
 import org.junit.Test;
 
-/** Word/line boundary math and gesture state machine for dragging from Backspace to highlight and delete text. */
+/** Character/line boundary math and gesture state machine for dragging from Backspace to highlight and delete text. */
 public final class DeleteSelectionTest {
-  /** Verifies that stepping left from end to 0 and stepping right from 0 to end visit the exact same stops. */
-  private static void assertWordStops(String text, int... stops) {
+  /** Verifies that stepping left from end to 0 and right from 0 to end visit the exact same grapheme boundaries. */
+  private static void assertCharStops(String text, int... stops) {
     int pos = text.length();
     for (int i = stops.length - 1; i >= 0; i--) {
-      pos = DeleteSelection.stepWordLeft(text, pos);
+      pos = DeleteSelection.stepCharLeft(text, pos);
       assertEquals("left step to index " + i + " in \"" + text + "\"", stops[i], pos);
     }
-    assertEquals(0, DeleteSelection.stepWordLeft(text, 0));
+    assertEquals(0, DeleteSelection.stepCharLeft(text, 0));
 
     pos = 0;
     for (int i = 1; i < stops.length; i++) {
-      pos = DeleteSelection.stepWordRight(text, pos, text.length());
+      pos = DeleteSelection.stepCharRight(text, pos, text.length());
       assertEquals("right step to index " + i + " in \"" + text + "\"", stops[i], pos);
     }
-    pos = DeleteSelection.stepWordRight(text, pos, text.length());
+    pos = DeleteSelection.stepCharRight(text, pos, text.length());
     assertEquals("final right step in \"" + text + "\"", text.length(), pos);
   }
 
   @Test
-  public void wordStepsAreSymmetricAcrossEnglishVietnamesePunctuationAndEmoji() {
-    assertWordStops("xin chào mọi người", 0, 4, 9, 13);
-    assertWordStops("xin chào mọi người ", 0, 4, 9, 13);
-    assertWordStops("hello, world!", 0, 5, 7, 12);
-    assertWordStops("I don't know", 0, 2, 8);
-    assertWordStops("it\u2019s fine", 0, 5);
-    assertWordStops("a 'quoted'", 0, 2, 3, 9);
-    assertWordStops("   hello", 0, 3);
-    assertWordStops("hello...", 0, 5);
+  public void charStepsAreSymmetricAcrossVietnameseEmojiAndAscii() {
+    assertCharStops("chào", 0, 1, 2, 3);
     String family = "\uD83D\uDC68\u200D\uD83D\uDC69\u200D\uD83D\uDC67\u200D\uD83D\uDC66";
-    assertWordStops("hi " + family + " bye", 0, 3, 3 + family.length() + 1);
+    assertCharStops("a" + family + "b", 0, 1, 1 + family.length());
+    String flag = "\uD83C\uDDFB\uD83C\uDDF3";
+    assertCharStops("vn " + flag, 0, 1, 2, 3);
   }
 
   @Test
-  public void nfdVietnameseWordsStayWhole() {
-    String nfd = Normalizer.normalize("tiếng Việt hôm nay", Normalizer.Form.NFD);
-    int nay = nfd.lastIndexOf(' ') + 1;
-    assertEquals(nay, DeleteSelection.stepWordLeft(nfd, nfd.length()));
-    int hom = nfd.lastIndexOf(' ', nay - 2) + 1;
-    assertEquals(hom, DeleteSelection.stepWordLeft(nfd, nay));
-    assertEquals(nay, DeleteSelection.stepWordRight(nfd, hom, nfd.length()));
-    assertEquals(nfd.length(), DeleteSelection.stepWordRight(nfd, nay, nfd.length()));
+  public void nfdVietnameseAccentedLettersStepAsWholeCharacters() {
+    String nfd = Normalizer.normalize("tiếng", Normalizer.Form.NFD);
+    int g = DeleteSelection.stepCharLeft(nfd, nfd.length());
+    int n = DeleteSelection.stepCharLeft(nfd, g);
+    int eHatAcute = DeleteSelection.stepCharLeft(nfd, n);
+    assertEquals("ế", Normalizer.normalize(nfd.substring(eHatAcute, n), Normalizer.Form.NFC));
+    assertEquals(n, DeleteSelection.stepCharRight(nfd, eHatAcute, nfd.length()));
+    assertEquals(g, DeleteSelection.stepCharRight(nfd, n, nfd.length()));
+    assertEquals(nfd.length(), DeleteSelection.stepCharRight(nfd, g, nfd.length()));
   }
 
   @Test
@@ -71,7 +67,7 @@ public final class DeleteSelectionTest {
     assertEquals(endOfThird, DeleteSelection.stepLineDown(text, down2, endOfThird, desired));
   }
 
-  /** Simulated editor supporting either EditText-style backward selection, normalizing selection, or offset-less fallback. */
+  /** Simulated editor supporting EditText backward selection, normalizing selection, or offset-less fallback. */
   private static final class FakeTarget implements DeleteSelection.Target {
     final StringBuilder buffer;
     int selStart;
@@ -140,11 +136,11 @@ public final class DeleteSelectionTest {
       switch (direction) {
         case LEFT -> {
           desiredCol = -1;
-          if (selEnd > 0) selEnd = buffer.offsetByCodePoints(selEnd, -1);
+          if (selEnd > 0) selEnd = DeleteSelection.stepCharLeft(buffer, selEnd);
         }
         case RIGHT -> {
           desiredCol = -1;
-          if (selEnd < buffer.length()) selEnd = buffer.offsetByCodePoints(selEnd, 1);
+          if (selEnd < buffer.length()) selEnd = DeleteSelection.stepCharRight(buffer, selEnd, buffer.length());
         }
         case UP -> {
           if (desiredCol < 0) {
@@ -186,20 +182,22 @@ public final class DeleteSelectionTest {
   }
 
   @Test
-  public void dragLeftHighlightsWordsAndCommitDeletesWholeBlock() {
+  public void dragLeftHighlightsCharactersPreciselyAndCommitDeletesWholeBlock() {
     FakeTarget target = new FakeTarget("xin chào mọi người", 18);
     DeleteSelection selection = new DeleteSelection(target);
     target.listener = selection;
 
     selection.start();
     assertTrue(selection.step(-1, 0));
+    assertEquals("i", target.selectedText());
+    assertTrue(selection.step(-4, 0));
     assertEquals("người", target.selectedText());
-    assertTrue(selection.step(-2, 0));
-    assertEquals("chào mọi người", target.selectedText());
-    assertTrue(selection.step(1, 0));
+    assertTrue(selection.step(-4, 0));
     assertEquals("mọi người", target.selectedText());
+    assertTrue(selection.step(2, 0));
+    assertEquals("i người", target.selectedText());
     assertTrue(selection.commit());
-    assertEquals("xin chào ", target.buffer.toString());
+    assertEquals("xin chào mọ", target.buffer.toString());
     assertFalse(selection.active());
   }
 
@@ -210,9 +208,9 @@ public final class DeleteSelectionTest {
     target.listener = selection;
 
     selection.start();
-    assertTrue(selection.step(-1, 0));
-    assertEquals("chào ", target.selectedText());
-    assertTrue(selection.step(3, 0)); // overshoot right past anchor
+    assertTrue(selection.step(-3, 0));
+    assertEquals("ào ", target.selectedText());
+    assertTrue(selection.step(6, 0)); // overshoot right past anchor
     assertEquals("", target.selectedText());
     assertEquals(9, target.selStart);
     assertEquals(9, target.selEnd);
@@ -227,7 +225,7 @@ public final class DeleteSelectionTest {
     target.listener = selection;
 
     selection.start();
-    assertTrue(selection.step(-1, 0));
+    assertTrue(selection.step(-4, 0));
     assertEquals("two three", target.selectedText());
     selection.cancel();
     assertEquals("one two three four", target.buffer.toString());
@@ -236,7 +234,7 @@ public final class DeleteSelectionTest {
   }
 
   @Test
-  public void multilineVerticalDragSelectsLinesAndClampsAtBothEnds() {
+  public void multilineVerticalDragSelectsLinesAndFineTunesByCharacter() {
     FakeTarget target = new FakeTarget("one two\nthree four\nfive six", 27);
     DeleteSelection selection = new DeleteSelection(target);
     target.listener = selection;
@@ -244,7 +242,7 @@ public final class DeleteSelectionTest {
     selection.start();
     assertTrue(selection.step(0, -1));
     assertEquals("ur\nfive six", target.selectedText());
-    assertTrue(selection.step(-1, 0));
+    assertTrue(selection.step(-2, 0));
     assertEquals("four\nfive six", target.selectedText());
     assertTrue(selection.step(0, -1));
     assertTrue(selection.step(0, -1)); // reaches offset 0
@@ -263,7 +261,7 @@ public final class DeleteSelectionTest {
 
     selection.start();
     assertTrue(selection.step(0, -1)); // moves to line 1 col 3 ("line one long" -> offset 3)
-    assertTrue(selection.step(1, 0)); // moves right on line 1 to offset 5 (past col 3!)
+    assertTrue(selection.step(2, 0)); // moves right on line 1 to offset 5 (past col 3!)
     assertTrue(selection.step(0, 1)); // DPAD_DOWN lands at line 2 col 5 (> anchor 17!) -> clamped to 17!
     assertEquals("", target.selectedText());
     assertEquals(17, target.selStart);
@@ -280,7 +278,7 @@ public final class DeleteSelectionTest {
     target.listener = selection;
 
     selection.start();
-    assertTrue(selection.step(-1, 0)); // triggers backward selection check -> detects normalization
+    assertTrue(selection.step(-2, 0)); // triggers backward selection check -> detects normalization
     assertEquals("ba", target.selectedText());
     assertTrue(selection.step(0, -1)); // uses stepLineUp via setSelection, not Shift+DPAD_UP
     assertFalse("must not send Shift+DPAD_UP after detecting normalization", target.events.contains("key:UP"));
@@ -312,18 +310,18 @@ public final class DeleteSelectionTest {
     DeleteSelection selection = new DeleteSelection(target);
 
     selection.start();
-    assertTrue(selection.step(-1, 0));
+    assertTrue(selection.step(-3, 0));
     assertEquals("bạn", target.selectedText());
-    assertTrue(selection.step(-1, 0));
+    assertTrue(selection.step(-5, 0));
     assertEquals("chào bạn", target.selectedText());
-    assertTrue(selection.step(1, 0));
+    assertTrue(selection.step(5, 0));
     assertEquals("bạn", target.selectedText());
     selection.cancel();
     assertEquals("", target.selectedText());
     assertEquals("xin chào bạn", target.buffer.toString());
 
     selection.start();
-    assertTrue(selection.step(-2, 0));
+    assertTrue(selection.step(-8, 0));
     assertTrue(selection.commit());
     assertEquals("xin ", target.buffer.toString());
   }

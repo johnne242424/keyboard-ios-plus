@@ -1273,9 +1273,9 @@ public final class KeyboardService extends InputMethodService implements Keyboar
   }
 
   @Override
-  public boolean deleteSelect(int words, int rows) {
+  public boolean deleteSelect(int columns, int rows) {
     if (searching || sensitive || locked || getCurrentInputConnection() == null) return false;
-    return deleteSelection.step(words, rows);
+    return deleteSelection.step(columns, rows);
   }
 
   @Override

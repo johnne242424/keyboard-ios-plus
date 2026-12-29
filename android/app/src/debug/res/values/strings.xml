@@ -1,6 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- SPDX-License-Identifier: GPL-3.0-only -->
 <resources>
-    <!-- Android lists the keyboards by this name, and the released one may be on the same phone. -->
-    <string name="ime_name" translatable="false">Keyboard iOS (debug)</string>
+    <string name="ime_name" translatable="false">Keyboard iOS</string>
 </resources>

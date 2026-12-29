@@ -160,7 +160,7 @@ An app that changes its text, as a chat does once a message is sent, starts its 
 under a finger that is down by then: where the field wants the same keys, `KeyboardProofView.goOn` lets that finger finish.
 
 Backspace drag selection: dragging left or up from Backspace outside passwords, the numpad, emoji search and a locked
-phone hands the gesture to `DeleteSelection`, which highlights words horizontally through `ActiveEditor.snapshot` and
+phone hands the gesture to `DeleteSelection`, which highlights characters horizontally through `ActiveEditor.snapshot` and
 `setSelection` and lines vertically through shifted arrow keys (falling back to newline steps where an editor normalizes
 backward selections). Releasing deletes the highlighted range; sliding back to Backspace or cancelling restores the text
 untouched. Tapping or holding Backspace still keeps single-character and repeating deletion.

@@ -5,11 +5,11 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * Highlights text as a finger drags from Backspace, word by word horizontally and line by line vertically, then
- * deletes the highlighted block on release (or restores the cursor if the gesture is cancelled).
+ * Highlights text as a finger drags from Backspace, character by character horizontally and line by line vertically,
+ * then deletes the highlighted block on release (or restores the cursor if the gesture is cancelled).
  */
 public final class DeleteSelection {
-  /** Characters fetched around the active edge for word and fallback-line boundary lookup. */
+  /** Characters fetched around the active edge for character and fallback-line boundary lookup. */
   private static final int SNAPSHOT_WINDOW = 2048;
 
   /** Grapheme cluster boundary (keeps multi-codepoint emoji and combining marks together). */
@@ -49,7 +49,7 @@ public final class DeleteSelection {
   private int desiredColumn = -1;
   private boolean backwardSelectionSupported = true;
   private boolean awaitingBackwardCheck;
-  private final java.util.ArrayDeque<Integer> fallbackWords = new java.util.ArrayDeque<>();
+  private int fallbackSelectedChars;
   private int fallbackUpLines;
 
   public DeleteSelection(Target target) {
@@ -74,22 +74,22 @@ public final class DeleteSelection {
   }
 
   /**
-   * Moves the leading edge of the highlight by whole words and lines. Negative values expand left and up; positive
-   * values shrink back towards the anchor and never cross past it.
+   * Moves the leading edge of the highlight by whole characters horizontally and lines vertically. Negative values
+   * expand left and up; positive values shrink back towards the anchor and never cross past it.
    *
    * @return whether the selection changed
    */
-  public boolean step(int words, int rows) {
-    if (!active || (words == 0 && rows == 0)) return false;
+  public boolean step(int columns, int rows) {
+    if (!active || (columns == 0 && rows == 0)) return false;
     boolean changed = false;
     if (anchor >= 0) {
-      if (words != 0) {
+      if (columns != 0) {
         desiredColumn = -1;
-        changed |= stepWords(words);
+        changed |= stepChars(columns);
       }
       if (rows != 0 && target.multiline()) changed |= stepLines(rows);
     } else {
-      if (words != 0) changed |= stepWordsFallback(words);
+      if (columns != 0) changed |= stepCharsFallback(columns);
       if (rows != 0 && target.multiline()) changed |= stepLinesFallback(rows);
     }
     return changed;
@@ -141,7 +141,7 @@ public final class DeleteSelection {
       reset();
       return true;
     }
-    boolean had = target.hasSelection() || !fallbackWords.isEmpty() || fallbackUpLines > 0;
+    boolean had = target.hasSelection() || fallbackSelectedChars > 0 || fallbackUpLines > 0;
     if (had) target.deleteSelected();
     reset();
     return had;
@@ -153,7 +153,7 @@ public final class DeleteSelection {
     active = false;
     if (anchor >= 0 && initialStart >= 0 && initialEnd >= 0) {
       target.setSelection(initialStart, initialEnd);
-    } else if (!fallbackWords.isEmpty() || fallbackUpLines > 0 || target.hasSelection()) {
+    } else if (fallbackSelectedChars > 0 || fallbackUpLines > 0 || target.hasSelection()) {
       target.collapseRight();
     }
     reset();
@@ -167,7 +167,7 @@ public final class DeleteSelection {
     desiredColumn = -1;
     backwardSelectionSupported = true;
     awaitingBackwardCheck = false;
-    fallbackWords.clear();
+    fallbackSelectedChars = 0;
     fallbackUpLines = 0;
   }
 
@@ -182,22 +182,22 @@ public final class DeleteSelection {
     }
   }
 
-  private boolean stepWords(int words) {
-    if (words > 0 && focus >= anchor) return false;
-    if (words < 0 && focus <= 0) return false;
-    Target.Snapshot snap = target.snapshot(words < 0 ? SNAPSHOT_WINDOW : 0, words > 0 ? SNAPSHOT_WINDOW : 0);
-    if (snap == null) return stepWordsFallback(words);
+  private boolean stepChars(int columns) {
+    if (columns > 0 && focus >= anchor) return false;
+    if (columns < 0 && focus <= 0) return false;
+    Target.Snapshot snap = target.snapshot(columns < 0 ? SNAPSHOT_WINDOW : 0, columns > 0 ? SNAPSHOT_WINDOW : 0);
+    if (snap == null) return stepCharsFallback(columns);
     syncFocus(snap);
-    if (words > 0 && focus >= anchor) return false;
-    if (words < 0 && focus <= 0) return false;
+    if (columns > 0 && focus >= anchor) return false;
+    if (columns < 0 && focus <= 0) return false;
     String text = snap.text();
     int relFocus = clamp(focus - snap.offset(), 0, text.length());
     int relLimit = clamp(anchor - snap.offset(), 0, text.length());
     int nextRel = relFocus;
-    if (words < 0) {
-      for (int i = 0; i < -words && nextRel > 0; i++) nextRel = stepWordLeft(text, nextRel);
+    if (columns < 0) {
+      for (int i = 0; i < -columns && nextRel > 0; i++) nextRel = stepCharLeft(text, nextRel);
     } else {
-      for (int i = 0; i < words && nextRel < relLimit; i++) nextRel = stepWordRight(text, nextRel, relLimit);
+      for (int i = 0; i < columns && nextRel < relLimit; i++) nextRel = stepCharRight(text, nextRel, relLimit);
     }
     int nextFocus = Math.min(anchor, snap.offset() + nextRel);
     if (nextFocus == focus) return false;
@@ -230,23 +230,21 @@ public final class DeleteSelection {
     return target.setSelection(anchor, focus);
   }
 
-  private boolean stepWordsFallback(int words) {
+  private boolean stepCharsFallback(int columns) {
     boolean changed = false;
-    if (words < 0) {
-      for (int i = 0; i < -words; i++) {
-        String before = target.before(64);
-        if (before.isEmpty()) break;
-        int start = stepWordLeft(before, before.length());
-        int graphemes = graphemeCount(before.substring(start));
-        if (graphemes <= 0) break;
-        for (int g = 0; g < graphemes; g++) target.extendByKey(Direction.LEFT);
-        fallbackWords.push(graphemes);
+    if (columns < 0) {
+      int wanted = -columns;
+      String before = target.before(wanted * 16);
+      int available = Math.min(wanted, graphemeCount(before));
+      for (int i = 0; i < available; i++) {
+        target.extendByKey(Direction.LEFT);
+        fallbackSelectedChars++;
         changed = true;
       }
     } else {
-      for (int i = 0; i < words && !fallbackWords.isEmpty(); i++) {
-        int graphemes = fallbackWords.pop();
-        for (int g = 0; g < graphemes; g++) target.extendByKey(Direction.RIGHT);
+      for (int i = 0; i < columns && fallbackSelectedChars > 0; i++) {
+        target.extendByKey(Direction.RIGHT);
+        fallbackSelectedChars--;
         changed = true;
       }
     }
@@ -270,96 +268,17 @@ public final class DeleteSelection {
     return Math.max(low, Math.min(high, value));
   }
 
-  private static boolean isCombiningMark(int cp) {
-    int type = Character.getType(cp);
-    return type == Character.NON_SPACING_MARK
-        || type == Character.COMBINING_SPACING_MARK
-        || type == Character.ENCLOSING_MARK;
-  }
-
-  private static boolean isWordChar(int cp) {
-    return Character.isLetterOrDigit(cp) || isCombiningMark(cp);
-  }
-
-  private static boolean isApostrophe(int cp) {
-    return cp == '\'' || cp == '\u2019';
-  }
-
-  /** ASCII punctuation that repeats as a single visual run, such as "..." or "!!!". */
-  private static boolean isRepeatablePunct(int cp) {
-    return cp < 128 && !Character.isLetterOrDigit(cp) && !Character.isWhitespace(cp) && !isApostrophe(cp);
-  }
-
-  /**
-   * Moves one word, repeated punctuation run, or grapheme cluster to the left, including any whitespace immediately
-   * preceding {@code pos}.
-   */
-  public static int stepWordLeft(CharSequence text, int pos) {
+  /** Moves one user-perceived character (grapheme cluster) to the left. */
+  public static int stepCharLeft(CharSequence text, int pos) {
     int end = clamp(pos, 0, text.length());
-    if (end == 0) return 0;
-    while (end > 0 && Character.isWhitespace(Character.codePointBefore(text, end))) {
-      end = Character.offsetByCodePoints(text, end, -1);
-    }
-    if (end == 0) return 0;
-    int cp = Character.codePointBefore(text, end);
-    if (isWordChar(cp)) {
-      int start = end;
-      while (start > 0) {
-        int prev = Character.codePointBefore(text, start);
-        int prevIndex = Character.offsetByCodePoints(text, start, -1);
-        if (isWordChar(prev)) {
-          start = prevIndex;
-        } else if (isApostrophe(prev) && prevIndex > 0 && isWordChar(Character.codePointBefore(text, prevIndex))) {
-          start = prevIndex;
-        } else {
-          break;
-        }
-      }
-      return start;
-    }
-    int start = prevGrapheme(text, end);
-    if (isRepeatablePunct(cp) && end - start == 1) {
-      while (start > 0 && Character.codePointBefore(text, start) == cp) start--;
-    }
-    return start;
+    return end == 0 ? 0 : prevGrapheme(text, end);
   }
 
-  /** Symmetric inverse of {@link #stepWordLeft}: shrinks a backward selection right by one word up to {@code limit}. */
-  public static int stepWordRight(CharSequence text, int pos, int limit) {
+  /** Symmetric inverse of {@link #stepCharLeft}: moves one grapheme cluster to the right up to {@code limit}. */
+  public static int stepCharRight(CharSequence text, int pos, int limit) {
     int max = clamp(limit, 0, text.length());
     int start = clamp(pos, 0, max);
-    if (start >= max) return max;
-    int cp = Character.codePointAt(text, start);
-    if (Character.isWhitespace(cp)) {
-      int end = start;
-      while (end < max && Character.isWhitespace(Character.codePointAt(text, end))) {
-        end = Character.offsetByCodePoints(text, end, 1);
-      }
-      return end;
-    }
-    int end = start;
-    if (isWordChar(cp)) {
-      while (end < max) {
-        int next = Character.codePointAt(text, end);
-        int nextIndex = Character.offsetByCodePoints(text, end, 1);
-        if (isWordChar(next)) {
-          end = nextIndex;
-        } else if (isApostrophe(next) && nextIndex < max && isWordChar(Character.codePointAt(text, nextIndex))) {
-          end = nextIndex;
-        } else {
-          break;
-        }
-      }
-    } else {
-      end = nextGrapheme(text, start, max);
-      if (isRepeatablePunct(cp) && end - start == 1) {
-        while (end < max && Character.codePointAt(text, end) == cp) end++;
-      }
-    }
-    while (end < max && Character.isWhitespace(Character.codePointAt(text, end))) {
-      end = Character.offsetByCodePoints(text, end, 1);
-    }
-    return end;
+    return start >= max ? max : nextGrapheme(text, start, max);
   }
 
   /** Moves up one newline-delimited line, keeping {@code desiredCol} where possible, or to 0 on the first line. */

@@ -77,12 +77,13 @@ public class ImeCompatibilityTest extends ImeFixture {
     assertEquals(language, new KeyboardSettings(context).language());
   }
 
-  private void dragDelete(float words, float rows, Runnable whileHeld) throws Exception {
+  private void dragDelete(int chars, float rows, Runnable whileHeld) throws Exception {
     Rect rect = keyboardBounds();
     float dp = context.getResources().getDisplayMetrics().density;
     float[] center = middle("delete");
     float x = rect.left + center[0] * rect.width() / 1179f, y = designToScreenY(rect, center[1]);
-    float dx = words * KeyboardProofView.DELETE_WORD * dp, dy = rows * KeyboardProofView.PAD_ROW * dp;
+    float dx = chars < 0 ? -(KeyboardProofView.DELETE_START_X + (-chars - 0.5f) * KeyboardProofView.DELETE_CHAR) * dp : 0;
+    float dy = rows * KeyboardProofView.PAD_ROW * dp;
     long down = SystemClock.uptimeMillis();
     int steps = 12;
     inject(MotionEvent.obtain(down, down, MotionEvent.ACTION_DOWN, x, y, 0));
@@ -100,19 +101,19 @@ public class ImeCompatibilityTest extends ImeFixture {
   }
 
   @Test
-  public void draggingFromDeleteHighlightsAndDeletesWordsAndLines() throws Exception {
+  public void draggingFromDeleteHighlightsAndDeletesCharactersAndLines() throws Exception {
     EditText field = focus(R.id.test_message);
     instrumentation.runOnMainSync(() -> {
       field.setText("xin chào mọi người");
       field.setSelection(field.length());
     });
-    // Dragging left highlights words while held, and releasing deletes the whole highlighted block.
-    dragDelete(-2.3f, 0, () -> await("highlighted two words", () -> onUi(() -> {
+    // Dragging left glides character by character while held, and releasing deletes the whole highlighted block.
+    dragDelete(-5, 0, () -> await("highlighted five characters", () -> onUi(() -> {
       int lo = Math.min(field.getSelectionStart(), field.getSelectionEnd());
       int hi = Math.max(field.getSelectionStart(), field.getSelectionEnd());
-      return field.getText().subSequence(lo, hi).toString().equals("mọi người");
+      return field.getText().subSequence(lo, hi).toString().equals("người");
     })));
-    expect(field, "xin chào ");
+    expect(field, "xin chào mọi ");
 
     // Dragging left and back right to Delete collapses the highlight and deletes nothing on release.
     instrumentation.runOnMainSync(() -> {
@@ -123,7 +124,7 @@ public class ImeCompatibilityTest extends ImeFixture {
     float dp = context.getResources().getDisplayMetrics().density;
     float[] center = middle("delete");
     float x = rect.left + center[0] * rect.width() / 1179f, y = designToScreenY(rect, center[1]);
-    float dx = -2.3f * KeyboardProofView.DELETE_WORD * dp;
+    float dx = -(KeyboardProofView.DELETE_START_X + 4.5f * KeyboardProofView.DELETE_CHAR) * dp;
     long down = SystemClock.uptimeMillis();
     inject(MotionEvent.obtain(down, down, MotionEvent.ACTION_DOWN, x, y, 0));
     SystemClock.sleep(20);

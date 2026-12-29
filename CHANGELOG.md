@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- **Slide from Backspace to highlight and delete blocks of text.** Dragging left from Backspace highlights text word by word, and dragging up or down in multiline fields highlights line by line; releasing deletes the entire highlighted range, while sliding back to Backspace collapses the highlight without deleting. Tapping Backspace and holding it still continue to delete single characters and repeat as before.
+- **Slide from Backspace to highlight and delete blocks of text.** Dragging left/right from Backspace glides the selection edge character by character for precise alignment, and dragging up/down in multiline fields highlights line by line; releasing deletes the entire highlighted range, while sliding back to Backspace collapses the highlight without deleting. Tapping Backspace and holding it still continue to delete single characters and repeat as before.
 
 ## 1.8.1 — 2026-12-28
 

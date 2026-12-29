@@ -107,8 +107,8 @@ public final class KeyboardProofView extends View {
     /** A finger started dragging from Backspace to highlight text for deletion. */
     default void deleteSelectStart() {}
 
-    /** Expands or shrinks the highlighted delete range by whole words and lines; negative is left and up. */
-    default boolean deleteSelect(int words, int rows) {
+    /** Expands or shrinks the highlighted delete range by whole characters and lines; negative is left and up. */
+    default boolean deleteSelect(int columns, int rows) {
       return false;
     }
 
@@ -200,7 +200,7 @@ public final class KeyboardProofView extends View {
   private boolean blurred;
   /** The place of the strip under the finger, or -1. */
   private int stripSlot = -1;
-  private int deleteRepeats, deleteSelectRows;
+  private int deleteRepeats, deleteSelectCols, deleteSelectRows;
   private boolean deleteRepeated, deleteSelecting;
 
   public void setSuggestionStrip(boolean shown) {
@@ -338,8 +338,8 @@ public final class KeyboardProofView extends View {
   private float padX, padY;
   /** Finger travel in dp per character and per line, close to the size of body text. */
   public static final float PAD_COLUMN = 9, PAD_ROW = 23;
-  /** Finger travel in dp to start highlighting from Backspace, and per word once active. */
-  public static final float DELETE_START_X = 14, DELETE_START_Y = 18, DELETE_WORD = 22;
+  /** Finger travel in dp to start highlighting from Backspace, and per character once active. */
+  public static final float DELETE_START_X = 14, DELETE_START_Y = 18, DELETE_CHAR = PAD_COLUMN;
   /** Within this distance in dp of the start point, dragging back snaps the highlight back to zero. */
   private static final float DELETE_CANCEL_X = 6, DELETE_CANCEL_Y = 6;
   /** How far the key labels have faded for the trackpad, and the accent the highlight lies on. */
@@ -788,7 +788,7 @@ public final class KeyboardProofView extends View {
     boolean swiped = swiping, opened = accents != null, selecting = deleteSelecting;
     handler.removeCallbacksAndMessages(null);
     globeDown = microphoneDown = slidingText = deleteRepeated = deleteSelecting = false;
-    deleteSelectRows = 0;
+    deleteSelectCols = deleteSelectRows = 0;
     activePointer = stripSlot = -1;
     pressed = null;
     accents = null;
@@ -1931,30 +1931,37 @@ public final class KeyboardProofView extends View {
     path = null;
     deleteSelecting = longPressed = true;
     float dp = getResources().getDisplayMetrics().density / scale;
-    float word = DELETE_WORD * dp, row = PAD_ROW * dp / boardHeight;
-    boolean horizontal = downX - x >= DELETE_START_X * dp;
-    int words = horizontal ? Math.min(-1, (int) ((x - downX) / word)) : 0;
+    float col = DELETE_CHAR * dp, row = PAD_ROW * dp / boardHeight;
+    float startX = DELETE_START_X * dp;
+    boolean horizontal = downX - x >= startX;
+    int columns = horizontal ? -1 - (int) ((downX - x - startX) / col) : 0;
     int rows = !horizontal && (downY - y) * boardHeight >= DELETE_START_Y * dp ? -1 : 0;
+    deleteSelectCols = Math.max(0, -columns);
     deleteSelectRows = Math.max(0, -rows);
-    padX = downX + words * word;
+    padX = horizontal ? downX - startX + (columns + 1) * col : downX;
     padY = downY + rows * row;
     output.deleteSelectStart();
-    if (output.deleteSelect(words, rows)) performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK);
+    if (output.deleteSelect(columns, rows))
+      performHapticFeedback(HapticFeedbackConstants.TEXT_HANDLE_MOVE);
   }
 
-  /** Expands or shrinks the highlighted delete range by whole words horizontally and lines vertically. */
+  /** Expands or shrinks the highlighted delete range character by character horizontally and line by line vertically. */
   private void dragDeleteSelect(float x, float y) {
     float dp = getResources().getDisplayMetrics().density / scale;
-    float word = DELETE_WORD * dp, row = PAD_ROW * dp / boardHeight;
-    int words = (int) ((x - padX) / word);
-    if (words != 0) padX += words * word;
-    if (x >= downX - DELETE_CANCEL_X * dp && padX < downX) {
-      words += Math.max(1, Math.round((downX - padX) / word));
-      padX = downX;
+    float col = DELETE_CHAR * dp, row = PAD_ROW * dp / boardHeight;
+    int columns = (int) ((x - padX) / col);
+    if (columns != 0) padX += columns * col;
+    deleteSelectCols = Math.max(0, deleteSelectCols - columns);
+    if (x >= downX - DELETE_CANCEL_X * dp) {
+      if (deleteSelectCols > 0) {
+        columns += deleteSelectCols;
+        deleteSelectCols = 0;
+      }
+      if (padX < downX) padX = downX;
     }
-    if (words != 0) {
+    if (columns != 0) {
       // Same thumb-arc filter as the trackpad: only travel steeper than 45 degrees adds up to a line.
-      float drift = Math.abs(words) * word / boardHeight;
+      float drift = Math.abs(columns) * col / boardHeight;
       padY += Math.max(-drift, Math.min(drift, y - padY));
     }
     // One line per event, so each step can see where the last has moved the selection.
@@ -1965,8 +1972,8 @@ public final class KeyboardProofView extends View {
       padY = downY;
     }
     deleteSelectRows = Math.max(0, deleteSelectRows - rows);
-    if ((words != 0 || rows != 0) && output.deleteSelect(words, rows))
-      performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK);
+    if ((columns != 0 || rows != 0) && output.deleteSelect(columns, rows))
+      performHapticFeedback(HapticFeedbackConstants.TEXT_HANDLE_MOVE);
   }
 
   /** How far a finger may wander and still tap, in units of the layout. */
