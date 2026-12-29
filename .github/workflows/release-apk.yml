@@ -1,0 +1,66 @@
+# Builds an installable phone APK (-Ptrial=plus) and publishes it to GitHub Releases.
+name: Release APK
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag name (e.g. v1.8.1-plus)'
+        required: true
+        default: 'v1.8.1-plus'
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: Build and publish APK
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: gradle
+      - name: Install Android SDK components
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" \
+            'platforms;android-36' 'build-tools;36.0.0' 'ndk;27.2.12479018' > /dev/null
+      - name: Build installable APK
+        working-directory: android
+        run: ./gradlew --no-daemon :app:assembleDebug -Ptrial=plus
+      - name: Verify APK compatibility
+        run: python3 tools/verify_apk_compatibility.py android/app/build/outputs/apk/debug/app-debug.apk
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          INPUT_TAG: ${{ github.event.inputs.tag }}
+        run: |
+          TAG="${GITHUB_REF_NAME}"
+          if [ "${GITHUB_EVENT_NAME}" = "workflow_dispatch" ]; then
+            TAG="${INPUT_TAG}"
+          fi
+          VERSION="${TAG#v}"
+          APK="Keyboard-iOS-${VERSION}.apk"
+          cp android/app/build/outputs/apk/debug/app-debug.apk "$APK"
+          cat > release-notes.md <<'NOTES'
+          ## Tiếng Việt
+          - **Kéo từ phím Xóa (Backspace) để bôi đen và xóa cả mảng chữ:** kéo sang trái để chọn theo từng từ, kéo lên/xuống trong ô nhiều dòng để chọn theo từng dòng, thả tay để xóa cả mảng, kéo ngược về phím Xóa để hủy chọn mà không xóa gì.
+          - Bản build `-Ptrial=plus` chạy nhanh như bản release, cài trực tiếp trên Android 13+ (ARM64 & ARM32) và cài song song với bản gốc.
+          - **Credit:** Dựa trên [Keyboard iOS](https://github.com/ducanhdz208/keyboard-ios) của Jimmy Truong ([@ducanhdz208](https://github.com/ducanhdz208)) theo giấy phép GPL-3.0.
+
+          ## English
+          - **Slide from Backspace to highlight and delete blocks of text:** drag left word-by-word, drag up/down line-by-line in multiline fields, release to delete the highlighted block, or slide back to Backspace to cancel without deleting.
+          - Built with `-Ptrial=plus` (release speed, side-by-side install on Android 13+, ARM64 & ARM32).
+          - **Credit:** Based on [Keyboard iOS](https://github.com/ducanhdz208/keyboard-ios) by Jimmy Truong ([@ducanhdz208](https://github.com/ducanhdz208)) under GPL-3.0.
+          NOTES
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "$APK" --clobber
+          else
+            gh release create "$TAG" "$APK" --target "$GITHUB_SHA" --title "Keyboard iOS ${VERSION}" --notes-file release-notes.md
+          fi
