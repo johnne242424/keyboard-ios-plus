@@ -200,7 +200,7 @@ public final class KeyboardProofView extends View {
   private boolean blurred;
   /** The place of the strip under the finger, or -1. */
   private int stripSlot = -1;
-  private int deleteRepeats;
+  private int deleteRepeats, deleteSelectRows;
   private boolean deleteRepeated, deleteSelecting;
 
   public void setSuggestionStrip(boolean shown) {
@@ -340,6 +340,8 @@ public final class KeyboardProofView extends View {
   public static final float PAD_COLUMN = 9, PAD_ROW = 23;
   /** Finger travel in dp to start highlighting from Backspace, and per word once active. */
   public static final float DELETE_START_X = 14, DELETE_START_Y = 18, DELETE_WORD = 22;
+  /** Within this distance in dp of the start point, dragging back snaps the highlight back to zero. */
+  private static final float DELETE_CANCEL_X = 6, DELETE_CANCEL_Y = 6;
   /** How far the key labels have faded for the trackpad, and the accent the highlight lies on. */
   private final LiquidGlass.Spring blank = new LiquidGlass.Spring(0, 1, 700),
       pill = new LiquidGlass.Spring(0, 0.8f, 900);
@@ -786,6 +788,7 @@ public final class KeyboardProofView extends View {
     boolean swiped = swiping, opened = accents != null, selecting = deleteSelecting;
     handler.removeCallbacksAndMessages(null);
     globeDown = microphoneDown = slidingText = deleteRepeated = deleteSelecting = false;
+    deleteSelectRows = 0;
     activePointer = stripSlot = -1;
     pressed = null;
     accents = null;
@@ -1932,6 +1935,7 @@ public final class KeyboardProofView extends View {
     boolean horizontal = downX - x >= DELETE_START_X * dp;
     int words = horizontal ? Math.min(-1, (int) ((x - downX) / word)) : 0;
     int rows = !horizontal && (downY - y) * boardHeight >= DELETE_START_Y * dp ? -1 : 0;
+    deleteSelectRows = Math.max(0, -rows);
     padX = downX + words * word;
     padY = downY + rows * row;
     output.deleteSelectStart();
@@ -1943,15 +1947,24 @@ public final class KeyboardProofView extends View {
     float dp = getResources().getDisplayMetrics().density / scale;
     float word = DELETE_WORD * dp, row = PAD_ROW * dp / boardHeight;
     int words = (int) ((x - padX) / word);
+    if (words != 0) padX += words * word;
+    if (x >= downX - DELETE_CANCEL_X * dp && padX < downX) {
+      words += Math.max(1, Math.round((downX - padX) / word));
+      padX = downX;
+    }
     if (words != 0) {
-      padX += words * word;
       // Same thumb-arc filter as the trackpad: only travel steeper than 45 degrees adds up to a line.
       float drift = Math.abs(words) * word / boardHeight;
       padY += Math.max(-drift, Math.min(drift, y - padY));
     }
     // One line per event, so each step can see where the last has moved the selection.
     int rows = (int) Math.signum((int) ((y - padY) / row));
-    padY += rows * row;
+    if (rows != 0) padY += rows * row;
+    if (rows == 0 && deleteSelectRows > 0 && (downY - y) * boardHeight <= DELETE_CANCEL_Y * dp) {
+      rows = 1;
+      padY = downY;
+    }
+    deleteSelectRows = Math.max(0, deleteSelectRows - rows);
     if ((words != 0 || rows != 0) && output.deleteSelect(words, rows))
       performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK);
   }

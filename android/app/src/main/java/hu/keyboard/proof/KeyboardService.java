@@ -1284,13 +1284,18 @@ public final class KeyboardService extends InputMethodService implements Keyboar
       deleteSelection.reset();
       return false;
     }
-    return deleteSelection.commit();
+    boolean deleted = deleteSelection.commit();
+    editor.clearShiftMeta();
+    return deleted;
   }
 
   @Override
   public void deleteSelectCancel() {
     if (getCurrentInputConnection() == null) deleteSelection.reset();
-    else deleteSelection.cancel();
+    else {
+      deleteSelection.cancel();
+      editor.clearShiftMeta();
+    }
   }
 
   /** Include trailing spaces. For punctuation or emoji, take just the preceding grapheme. */

@@ -161,10 +161,7 @@ final class ActiveEditor implements CompositionSession.Editor {
     return target != null && target.setSelection(start, end);
   }
 
-  /**
-   * Sends a shifted arrow key so multiline EditTexts extend or shrink selection across visual wrapped lines, then
-   * clears the Shift meta state so it can never stick.
-   */
+  /** Sends a shifted arrow key so multiline EditTexts extend or shrink selection across visual wrapped lines. */
   void sendShiftKey(int keyCode) {
     InputConnection target = connection();
     if (target == null) return;
@@ -183,7 +180,11 @@ final class ActiveEditor implements CompositionSession.Editor {
     target.sendKeyEvent(
         new KeyEvent(now, now, KeyEvent.ACTION_UP, KeyEvent.KEYCODE_SHIFT_LEFT, 0, 0,
             KeyCharacterMap.VIRTUAL_KEYBOARD, 0, flags));
-    target.clearMetaKeyStates(KeyEvent.META_SHIFT_ON);
+  }
+
+  void clearShiftMeta() {
+    InputConnection target = connection();
+    if (target != null) target.clearMetaKeyStates(KeyEvent.META_SHIFT_ON);
   }
 
   void sendKey(int keyCode) {
