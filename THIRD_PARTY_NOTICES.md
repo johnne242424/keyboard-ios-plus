@@ -5,9 +5,13 @@ Design and development by [Jimmy Truong](https://github.com/ducanhdz208).
 ## Project history
 
 Keyboard iOS began in December 2026 as a fork of [iOS Keyboard for Android](https://github.com/Yxonyx/ios-keyboard-for-android)
-by Yxonyx, at commit `cd43c10`. Jimmy Truong has modified the project since then. The
-[change history](CHANGELOG.md) describes the work on this fork, including the replacement keyboard,
+by Yxonyx, at commit `cd43c10`. Jimmy Truong ([ducanhdz208](https://github.com/ducanhdz208)) has modified the project since then. The
+[change history](CHANGELOG.md) describes the work on that project, including the replacement keyboard,
 settings, dictation, emoji components and build tools.
+
+This repository ([johnne242424/keyboard-ios-plus](https://github.com/johnne242424/keyboard-ios-plus)) is a standalone
+derivative of [Keyboard iOS](https://github.com/ducanhdz208/keyboard-ios) by [Jimmy Truong](https://github.com/ducanhdz208)
+starting from commit `6346095`, adding Backspace drag-to-highlight and whole-block deletion.
 
 The project uses [GPL-3.0-only](LICENSE). Files marked Apache-2.0 retain that license.
 The following components have their own licenses and credits.

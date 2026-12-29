@@ -7,7 +7,7 @@ import hu.keyboard.proof.ui.IosPage;
 
 /** Where this app gets its updates: the public releases, when the user asks for them. The beta has a Channel of its own. */
 public final class Channel {
-  private static final String RELEASES = "https://github.com/ducanhdz208/keyboard-ios/releases/";
+  private static final String RELEASES = "https://github.com/johnne242424/keyboard-ios-plus/releases/";
 
   private Channel() {}
 

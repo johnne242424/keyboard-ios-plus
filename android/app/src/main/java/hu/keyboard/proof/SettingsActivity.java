@@ -991,7 +991,7 @@ public final class SettingsActivity extends Activity {
 
   // ---- Updates ----
 
-  private static final String PROJECT = "https://github.com/ducanhdz208/keyboard-ios";
+  private static final String PROJECT = "https://github.com/johnne242424/keyboard-ios-plus";
   /** The setting for a check when the settings open, at most once a day. */
   private static final String CHECK = "update_auto";
   private static final long CHECK_MS = 20 * 60 * 60 * 1000L;

@@ -11,9 +11,11 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/ducanhdz208/keyboard-ios/releases/latest"><b>Download</b></a>
+  <a href="https://github.com/johnne242424/keyboard-ios-plus/releases/latest"><b>Download</b></a>
   &nbsp;·&nbsp; Android 13+ &nbsp;·&nbsp; Free, no ads, no account &nbsp;·&nbsp; GPL-3.0
 </p>
+
+> **Credit:** Based on [Keyboard iOS](https://github.com/ducanhdz208/keyboard-ios) by **Jimmy Truong ([@ducanhdz208](https://github.com/ducanhdz208))**. This standalone repository builds on that project under GPL-3.0 and adds Backspace drag-to-highlight & block deletion.
 
 <br />
 
@@ -138,7 +140,7 @@ Tap the globe to switch between Vietnamese and English.
 
 ## Install
 
-1. Download `Keyboard-iOS-1.8.1.apk` from [Releases](https://github.com/ducanhdz208/keyboard-ios/releases/latest) and open it. Android asks once whether your browser may install apps.
+1. Download the latest APK from [Releases](https://github.com/johnne242424/keyboard-ios-plus/releases/latest) (or build from source below) and open it. Android asks once whether your browser may install apps.
 2. Open **Keyboard iOS**, tap the card at the top, and follow its two steps: enable the keyboard, then select it.
 
 It starts in Liquid Glass. If you prefer solid keys, choose Standard in **Settings → Keyboard → Theme &
@@ -171,7 +173,7 @@ a cloud backup or along to a new phone.
 - Emoji look the way your phone draws them. Apple's emoji and fonts are not included.
 - How well swiping reads was measured on real English swipes. Nobody has published Vietnamese ones to measure with.
 
-Something wrong, or missing? [Open an issue](https://github.com/ducanhdz208/keyboard-ios/issues/new/choose)
+Something wrong, or missing? [Open an issue](https://github.com/johnne242424/keyboard-ios-plus/issues/new/choose)
 with your phone, its Android version and the app you were typing in. Please use made-up text. For a security hole,
 see [SECURITY.md](SECURITY.md).
 
@@ -190,7 +192,9 @@ The debug app installs next to the release one.
 
 ## Credits
 
-**Designed and developed by Jimmy Truong ([@ducanhdz208](https://github.com/ducanhdz208)).**
+**Original project designed and developed by Jimmy Truong ([@ducanhdz208](https://github.com/ducanhdz208)) at [ducanhdz208/keyboard-ios](https://github.com/ducanhdz208/keyboard-ios).**
+
+This standalone repository builds on Jimmy Truong's [Keyboard iOS](https://github.com/ducanhdz208/keyboard-ios) under GPL-3.0 and adds Backspace drag-to-highlight & whole-block deletion.
 
 Keyboard iOS includes its own English and Vietnamese correction engines, swipe model, dynamic key
 targets, Liquid Glass interface and Android input service. The native library runs the swipe model.
